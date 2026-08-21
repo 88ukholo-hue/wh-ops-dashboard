@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WH-OPS Live Dashboard v2</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+  --steel:#1C2333; --steel-mid:#263047; --steel-light:#334060;
+  --amber:#F59E0B; --amber-dim:#92610A;
+  --green:#10B981; --green-dim:#065F46;
+  --red:#EF4444; --red-dim:#7F1D1D;
+  --blue:#3B82F6; --blue-dim:#1E3A5F;
+  --purple:#8B5CF6; --purple-dim:#3B1F6E;
+  --teal:#14B8A6; --teal-dim:#0F4040;
+  --slate:#94A3B8; --white:#F1F5F9; --border:#2D3D5A;
+  --font-mono:'IBM Plex Mono',monospace;
+  --font-sans:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--steel);color:var(--white);font-family:var(--font-sans);min-height:100vh;font-size:13px;}
+
+/* TOPBAR */
+.topbar{background:var(--steel-mid);border-bottom:2px solid var(--amber);padding:0 20px;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:100;}
+.topbar-left{display:flex;align-items:center;gap:16px;}
+.logo{font-family:var(--font-mono);font-size:15px;font-weight:600;color:var(--amber);letter-spacing:.08em;text-transform:uppercase;}
+.logo span{color:var(--slate);font-weight:400;}
+.live-badge{background:var(--green-dim);border:1px solid var(--green);color:var(--green);font-family:var(--font-mono);font-size:10px;padding:3px 10px;border-radius:2px;letter-spacing:.05em;display:flex;align-items:center;gap:6px;}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+.shift-badge{font-family:var(--font-mono);font-size:10px;padding:3px 10px;border-radius:2px;border:1px solid;letter-spacing:.05em;}
+.topbar-right{display:flex;align-items:center;gap:20px;}
+.clock{font-family:var(--font-mono);font-size:18px;color:var(--amber);font-weight:600;letter-spacing:.1em;}
+.date-str{font-size:11px;color:var(--slate);font-family:var(--font-mono);}
+.creator-tag{font-size:10px;color:var(--slate);border-left:1px solid var(--border);padding-left:16px;font-family:var(--font-mono);}
+.creator-tag strong{color:var(--blue);}
+
+/* SYNC BAR */
+.sync-bar{background:var(--steel-light);border-bottom:1px solid var(--border);padding:6px 20px;display:flex;align-items:center;gap:16px;font-family:var(--font-mono);font-size:10px;color:var(--slate);}
+.sync-bar input{background:var(--steel);border:1px solid var(--border);color:var(--white);font-family:var(--font-mono);font-size:10px;padding:4px 10px;border-radius:2px;outline:none;width:420px;}
+.sync-bar input:focus{border-color:var(--amber);}
+.btn-sync{background:var(--amber);border:none;color:var(--steel);font-family:var(--font-mono);font-size:10px;font-weight:600;padding:5px 14px;border-radius:2px;cursor:pointer;letter-spacing:.05em;}
+.btn-sync:hover{background:#FBBF24;}
+.btn-sync.green{background:var(--green);color:var(--steel);}
+.sync-status{font-size:10px;font-family:var(--font-mono);}
+.sync-status.ok{color:var(--green);}
+.sync-status.err{color:var(--red);}
+.sync-status.ing{color:var(--amber);}
+.btn-export{background:none;border:1px solid var(--border);color:var(--slate);font-family:var(--font-mono);font-size:10px;padding:4px 12px;border-radius:2px;cursor:pointer;margin-left:auto;}
+.btn-export:hover{border-color:var(--blue);color:var(--blue);}
+
+/* NAV */
+.nav-tabs{background:var(--steel-mid);border-bottom:1px solid var(--border);display:flex;padding:0 20px;overflow-x:auto;}
+.nav-tab{padding:10px 18px;font-size:11px;font-family:var(--font-mono);letter-spacing:.06em;color:var(--slate);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .15s;text-transform:uppercase;border-top:none;border-left:none;border-right:none;background:none;}
+.nav-tab:hover{color:var(--white);}
+.nav-tab.active{color:var(--amber);border-bottom:2px solid var(--amber);}
+
+/* MAIN */
+.main{padding:16px 20px;}
+
+/* DATE BAR */
+.date-bar{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
+.date-bar label{font-size:11px;color:var(--slate);font-family:var(--font-mono);}
+.date-bar input[type="date"]{background:var(--steel-mid);border:1px solid var(--border);color:var(--white);font-family:var(--font-mono);font-size:12px;padding:6px 10px;border-radius:3px;outline:none;}
+.date-bar input[type="date"]:focus{border-color:var(--amber);}
+.day-nav{display:flex;gap:4px;}
+.day-btn{background:var(--steel-mid);border:1px solid var(--border);color:var(--slate);font-family:var(--font-mono);font-size:10px;padding:5px 10px;border-radius:2px;cursor:pointer;transition:all .15s;}
+.day-btn:hover{border-color:var(--amber);color:var(--amber);}
+.week-label{font-family:var(--font-mono);font-size:11px;color:var(--purple);margin-left:auto;}
+
+/* STAT CARDS */
+.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px;}
+.stat-card{background:var(--steel-mid);border:1px solid var(--border);border-top:2px solid transparent;padding:12px 14px;border-radius:3px;cursor:pointer;transition:border-color .15s;}
+.stat-card:hover{border-color:var(--amber);}
+.stat-card.amber{border-top-color:var(--amber);}
+.stat-card.green{border-top-color:var(--green);}
+.stat-card.blue{border-top-color:var(--blue);}
+.stat-card.red{border-top-color:var(--red);}
+.stat-card.purple{border-top-color:var(--purple);}
+.stat-card.teal{border-top-color:var(--teal);}
+.stat-label{font-size:9px;color:var(--slate);text-transform:uppercase;letter-spacing:.1em;font-family:var(--font-mono);margin-bottom:6px;}
+.stat-value{font-size:26px;font-family:var(--font-mono);font-weight:600;line-height:1;}
+.stat-card.amber .stat-value{color:var(--amber);}
+.stat-card.green .stat-value{color:var(--green);}
+.stat-card.blue .stat-value{color:var(--blue);}
+.stat-card.red .stat-value{color:var(--red);}
+.stat-card.purple .stat-value{color:var(--purple);}
+.stat-card.teal .stat-value{color:var(--teal);}
+.stat-sub{font-size:10px;color:var(--slate);margin-top:4px;}
+
+/* SECTION */
+.section{display:none;}
+.section.active{display:block;}
+
+/* PANEL */
+.panel{background:var(--steel-mid);border:1px solid var(--border);border-radius:3px;margin-bottom:14px;overflow:hidden;}
+.panel-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--steel-light);}
+.panel-title{font-family:var(--font-mono);font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;}
+.panel-actions{display:flex;gap:8px;align-items:center;}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;}
+.dot-amber{background:var(--amber);} .dot-green{background:var(--green);} .dot-blue{background:var(--blue);}
+.dot-red{background:var(--red);} .dot-purple{background:var(--purple);} .dot-teal{background:var(--teal);} .dot-slate{background:var(--slate);}
+
+/* BUTTONS */
+.btn-add{background:none;border:1px solid var(--amber);color:var(--amber);font-family:var(--font-mono);font-size:10px;padding:4px 12px;border-radius:2px;cursor:pointer;transition:all .15s;letter-spacing:.05em;}
+.btn-add:hover{background:var(--amber);color:var(--steel);}
+.btn-add.green-btn{border-color:var(--green);color:var(--green);}
+.btn-add.green-btn:hover{background:var(--green);color:var(--steel);}
+.btn-add.blue-btn{border-color:var(--blue);color:var(--blue);}
+.btn-add.blue-btn:hover{background:var(--blue);color:var(--steel);}
+.btn-add.teal-btn{border-color:var(--teal);color:var(--teal);}
+.btn-add.teal-btn:hover{background:var(--teal);color:var(--steel);}
+
+/* TABLE */
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;}
+th{font-family:var(--font-mono);font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--slate);padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+td{padding:9px 12px;border-bottom:1px solid rgba(45,61,90,.5);font-size:12px;vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,.02);}
+
+/* PILLS */
+.pill{display:inline-block;font-family:var(--font-mono);font-size:9px;padding:2px 8px;border-radius:2px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;}
+.pill-done{background:var(--green-dim);color:var(--green);border:1px solid var(--green);}
+.pill-pending{background:rgba(245,158,11,.15);color:var(--amber);border:1px solid var(--amber-dim);}
+.pill-wip{background:var(--blue-dim);color:var(--blue);border:1px solid var(--blue);}
+.pill-issue{background:var(--red-dim);color:var(--red);border:1px solid var(--red);}
+.pill-partial{background:var(--purple-dim);color:var(--purple);border:1px solid var(--purple);}
+
+/* STAFF CHIPS */
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-family:var(--font-mono);}
+.chip-av{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:8px;font-weight:600;flex-shrink:0;}
+.av-ash{background:#92400E;color:#FDE68A;} .av-luk{background:#1E3A5F;color:#93C5FD;}
+.av-mon{background:#064E3B;color:#6EE7B7;} .av-lor{background:#4C1D95;color:#C4B5FD;}
+
+/* INPUTS */
+.editable{background:none;border:none;color:var(--white);font-family:var(--font-sans);font-size:12px;padding:2px 4px;border-radius:2px;width:100%;outline:none;cursor:pointer;min-width:60px;}
+.editable:hover{background:rgba(255,255,255,.06);}
+.editable:focus{background:rgba(59,130,246,.15);border:1px solid var(--blue);cursor:text;}
+select.editable option{background:var(--steel-mid);}
+input[type="checkbox"]{width:14px;height:14px;accent-color:var(--green);cursor:pointer;}
+
+/* PRODUCT TAG */
+.prod-tag{display:inline-block;background:var(--teal-dim);border:1px solid var(--teal);color:var(--teal);font-family:var(--font-mono);font-size:9px;padding:2px 7px;border-radius:2px;text-transform:uppercase;letter-spacing:.05em;margin-right:4px;}
+.prod-tag.ctrl{background:rgba(59,130,246,.15);border-color:var(--blue);color:var(--blue);}
+.prod-tag.radar{background:rgba(139,92,246,.15);border-color:var(--purple);color:var(--purple);}
+.prod-tag.spare{background:rgba(148,163,184,.1);border-color:var(--slate);color:var(--slate);}
+.prod-tag.sig{background:var(--teal-dim);border-color:var(--teal);color:var(--teal);}
+
+/* SIGNAL HEAD BREAKDOWN */
+.sh-breakdown{display:flex;flex-wrap:wrap;gap:4px;}
+.sh-chip{background:var(--steel-light);border:1px solid var(--border);border-radius:2px;padding:2px 7px;font-family:var(--font-mono);font-size:9px;color:var(--teal);}
+
+/* PO NUMBER */
+.po-num{font-family:var(--font-mono);font-size:11px;color:var(--amber);letter-spacing:.05em;}
+
+/* VAR */
+.var-neg{color:var(--red);font-family:var(--font-mono);}
+.var-pos{color:var(--green);font-family:var(--font-mono);}
+.var-zero{color:var(--slate);font-family:var(--font-mono);}
+
+/* PROG BAR */
+.prog-bar{background:var(--border);border-radius:2px;height:6px;overflow:hidden;margin-top:4px;}
+.prog-fill{height:100%;border-radius:2px;transition:width .3s;}
+.prog-green{background:var(--green);} .prog-amber{background:var(--amber);} .prog-blue{background:var(--blue);}
+
+/* LAYOUT */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+@media(max-width:900px){.two-col{grid-template-columns:1fr;}}
+
+/* HINT */
+.hint{font-size:10px;color:var(--slate);font-family:var(--font-mono);padding:4px 16px 10px;}
+
+/* DELETE */
+.del-btn{background:none;border:none;color:var(--red);cursor:pointer;font-size:14px;opacity:.5;transition:opacity .15s;padding:0 4px;}
+.del-btn:hover{opacity:1;}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--steel-mid);border:1px solid var(--border);border-top:3px solid var(--amber);border-radius:4px;width:560px;max-width:95vw;max-height:88vh;overflow-y:auto;padding:24px;}
+.modal h2{font-family:var(--font-mono);font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);margin-bottom:20px;}
+.form-group{margin-bottom:14px;}
+.form-group label{display:block;font-size:10px;font-family:var(--font-mono);color:var(--slate);text-transform:uppercase;letter-spacing:.08em;margin-bottom:5px;}
+.form-group input,.form-group select,.form-group textarea{width:100%;background:var(--steel);border:1px solid var(--border);color:var(--white);font-family:var(--font-sans);font-size:12px;padding:8px 10px;border-radius:3px;outline:none;}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--blue);}
+.form-group select option{background:var(--steel-mid);}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.form-row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+.modal-footer{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;}
+.btn-save{background:var(--amber);border:none;color:var(--steel);font-family:var(--font-mono);font-size:11px;font-weight:600;padding:8px 20px;border-radius:2px;cursor:pointer;letter-spacing:.06em;}
+.btn-save:hover{background:#FBBF24;}
+.btn-cancel{background:none;border:1px solid var(--border);color:var(--slate);font-family:var(--font-mono);font-size:11px;padding:8px 16px;border-radius:2px;cursor:pointer;}
+.btn-cancel:hover{color:var(--white);border-color:var(--slate);}
+
+/* PRODUCT SECTION IN MODAL */
+.prod-section{background:var(--steel);border:1px solid var(--border);border-radius:3px;padding:14px;margin-bottom:14px;}
+.prod-section-title{font-family:var(--font-mono);font-size:10px;color:var(--teal);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;}
+.sh-aspect-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;}
+.sh-aspect-item{background:var(--steel-mid);border:1px solid var(--border);border-radius:3px;padding:8px;}
+.sh-aspect-label{font-family:var(--font-mono);font-size:9px;color:var(--slate);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;}
+.sh-aspect-item input{background:var(--steel);border:1px solid var(--border);color:var(--white);font-family:var(--font-mono);font-size:12px;padding:4px 8px;border-radius:2px;width:100%;outline:none;text-align:center;}
+.sh-aspect-item input:focus{border-color:var(--teal);}
+
+/* EMPTY ROW */
+.empty-row td{text-align:center;color:var(--slate);font-family:var(--font-mono);font-size:11px;padding:24px;}
+
+/* COUNT ITEM */
+.count-item{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border);}
+.count-item:last-child{border-bottom:none;}
+.count-loc{font-family:var(--font-mono);font-size:11px;color:var(--amber);min-width:60px;}
+.count-bar{flex:1;}
+.count-pct{font-family:var(--font-mono);font-size:11px;min-width:36px;text-align:right;}
+
+/* NOTES AREA */
+.notes-area{background:none;border:1px solid var(--border);color:var(--white);font-family:var(--font-sans);font-size:12px;padding:10px;border-radius:3px;width:100%;resize:vertical;min-height:60px;outline:none;}
+.notes-area:focus{border-color:var(--blue);}
+
+/* SETUP GUIDE */
+.setup-box{background:var(--steel-mid);border:1px solid var(--border);border-left:3px solid var(--amber);border-radius:3px;padding:20px;margin-bottom:14px;}
+.setup-box h3{font-family:var(--font-mono);font-size:12px;color:var(--amber);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;}
+.setup-step{display:flex;gap:12px;margin-bottom:10px;align-items:flex-start;}
+.step-num{background:var(--amber);color:var(--steel);font-family:var(--font-mono);font-size:10px;font-weight:600;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px;}
+.step-text{font-size:12px;color:var(--white);line-height:1.5;}
+.step-text code{background:var(--steel-light);color:var(--teal);font-family:var(--font-mono);font-size:11px;padding:1px 6px;border-radius:2px;}
+.step-text a{color:var(--blue);text-decoration:none;}
+.step-text a:hover{text-decoration:underline;}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--steel-light);border:1px solid var(--green);color:var(--green);font-family:var(--font-mono);font-size:11px;padding:10px 18px;border-radius:3px;z-index:300;opacity:0;transform:translateY(10px);transition:all .3s;pointer-events:none;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.err{border-color:var(--red);color:var(--red);}
+
+/* FOOTER */
+.footer{border-top:1px solid var(--border);padding:10px 20px;display:flex;justify-content:space-between;align-items:center;font-size:10px;color:var(--slate);font-family:var(--font-mono);background:var(--steel-mid);margin-top:20px;flex-wrap:wrap;gap:8px;}
+.footer strong{color:var(--blue);}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">WH-OPS <span>// Live Dashboard v2</span></div>
+    <div class="live-badge"><span class="live-dot"></span> LIVE</div>
+    <div class="shift-badge" id="shiftBadge">● SHIFT ACTIVE</div>
+  </div>
+  <div class="topbar-right">
+    <div>
+      <div class="clock" id="clock">--:--:--</div>
+      <div class="date-str" id="dateStr">--</div>
+    </div>
+    <div class="creator-tag">Created by <strong>Lukholo Tshetsha</strong></div>
+  </div>
+</div>
+
+<!-- SYNC BAR -->
+<div class="sync-bar">
+  <span>GOOGLE SHEETS URL:</span>
+  <input type="text" id="sheetsUrl" placeholder="Paste your Google Apps Script Web App URL here…" oninput="saveSheetsUrl()">
+  <button class="btn-sync" onclick="syncAll()">↑↓ SYNC NOW</button>
+  <button class="btn-sync green" onclick="pullFromSheets()">↓ PULL DATA</button>
+  <span class="sync-status" id="syncStatus">— not connected</span>
+  <button class="btn-export" onclick="exportCSV()">⬇ Export CSV</button>
+</div>
+
+<!-- NAV -->
+<div class="nav-tabs">
+  <button class="nav-tab active" onclick="switchTab('receiving')">01 · Receiving</button>
+  <button class="nav-tab" onclick="switchTab('production')">02 · Production Orders</button>
+  <button class="nav-tab" onclick="switchTab('dispatch')">03 · Dispatch</button>
+  <button class="nav-tab" onclick="switchTab('returns')">04 · Returns</button>
+  <button class="nav-tab" onclick="switchTab('cycle')">05 · Cycle Counts</button>
+  <button class="nav-tab" onclick="switchTab('variances')">06 · Variances</button>
+  <button class="nav-tab" onclick="switchTab('replenish')">07 · Replenishment</button>
+  <button class="nav-tab" onclick="switchTab('setup')">⚙ Setup Guide</button>
+</div>
+
+<div class="main">
+
+<!-- DATE BAR -->
+<div class="date-bar">
+  <label>WORKING DATE</label>
+  <input type="date" id="workDate" onchange="updateDateLabel()">
+  <div class="day-nav">
+    <button class="day-btn" onclick="shiftDay(-1)">◀ PREV</button>
+    <button class="day-btn" onclick="shiftDay(1)">NEXT ▶</button>
+  </div>
+  <span class="week-label" id="weekLabel"></span>
+</div>
+
+<!-- STAT CARDS -->
+<div class="stat-row">
+  <div class="stat-card amber" onclick="switchTab('receiving')">
+    <div class="stat-label">Receipts Today</div>
+    <div class="stat-value" id="stat-recv">0</div>
+    <div class="stat-sub">GRNs processed</div>
+  </div>
+  <div class="stat-card green" onclick="switchTab('production')">
+    <div class="stat-label">Prod Orders</div>
+    <div class="stat-value" id="stat-prod">0</div>
+    <div class="stat-sub">Picked &amp; issued</div>
+  </div>
+  <div class="stat-card blue" onclick="switchTab('dispatch')">
+    <div class="stat-label">Dispatches</div>
+    <div class="stat-value" id="stat-disp">0</div>
+    <div class="stat-sub">Planned + unplanned</div>
+  </div>
+  <div class="stat-card red" onclick="switchTab('returns')">
+    <div class="stat-label">Returns</div>
+    <div class="stat-value" id="stat-ret">0</div>
+    <div class="stat-sub">Client + Assembly</div>
+  </div>
+  <div class="stat-card teal" onclick="switchTab('dispatch')">
+    <div class="stat-label">Units Dispatched</div>
+    <div class="stat-value" id="stat-units">0</div>
+    <div class="stat-sub">Controllers + heads</div>
+  </div>
+  <div class="stat-card purple" onclick="switchTab('variances')">
+    <div class="stat-label">Variances</div>
+    <div class="stat-value" id="stat-var">0</div>
+    <div class="stat-sub">Open investigations</div>
+  </div>
+</div>
+
+<!-- ══ RECEIVING ══ -->
+<div class="section active" id="sec-receiving">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title"><span class="dot dot-amber"></span>Goods Receiving Log</div>
+      <div class="panel-actions"><button class="btn-add" onclick="openModal('recv')">+ Add GRN</button></div>
+    </div>
+    <div class="hint">Track all inbound stock · PO · Verification · WMS GRN · Binning</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>PO Number</th><th>Supplier</th><th>Description</th><th>Qty</th>
+          <th>Received By</th><th>Verify ✓</th><th>WMS GRN ✓</th><th>Binned ✓</th>
+          <th>Bin Location</th><th>Status</th><th>Notes</th><th></th>
+        </tr></thead>
+        <tbody id="tbody-recv"><tr class="empty-row"><td colspan="12">No GRNs logged · Click "+ Add GRN"</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PRODUCTION ══ -->
+<div class="section" id="sec-production">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title"><span class="dot dot-green"></span>Production Order Picks</div>
+      <div class="panel-actions"><button class="btn-add green-btn" onclick="openModal('prod')">+ Add Order</button></div>
+    </div>
+    <div class="hint">Pick → Verify before sending to Assembly. All lines must be verified prior to issue.</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Prod Order #</th><th>PO Reference</th><th>Description</th><th>Qty Req.</th>
+          <th>Qty Picked</th><th>Picked By</th><th>Verified ✓</th><th>Issued ✓</th>
+          <th>Issue Time</th><th>Status</th><th>Notes</th><th></th>
+        </tr></thead>
+        <tbody id="tbody-prod"><tr class="empty-row"><td colspan="12">No production orders · Click "+ Add Order"</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DISPATCH ══ -->
+<div class="section" id="sec-dispatch">
+  <div class="two-col">
+    <!-- PLANNED -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><span class="dot dot-blue"></span>Planned Dispatches</div>
+        <div class="panel-actions"><button class="btn-add blue-btn" onclick="openModal('disp-plan')">+ Add</button></div>
+      </div>
+      <div class="hint">Products: Controllers · Signal Heads · Radars · Spares</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Dispatch Ref</th><th>Client</th><th>Product Type</th><th>Items / Breakdown</th>
+            <th>Total Qty</th><th>Packed By</th><th>ETA</th><th>Status</th><th></th>
+          </tr></thead>
+          <tbody id="tbody-disp-plan"><tr class="empty-row"><td colspan="9">No planned dispatches</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <!-- UNPLANNED -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><span class="dot dot-red"></span>Unplanned Dispatches</div>
+        <div class="panel-actions"><button class="btn-add" onclick="openModal('disp-unplan')">+ Add</button></div>
+      </div>
+      <div class="hint">Log all ad-hoc dispatches with approval</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Ref</th><th>Client</th><th>Product Type</th><th>Items / Breakdown</th>
+            <th>Total Qty</th><th>Approved By</th><th>Time</th><th>Status</th><th></th>
+          </tr></thead>
+          <tbody id="tbody-disp-unplan"><tr class="empty-row"><td colspan="9">No unplanned dispatches</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ RETURNS ══ -->
+<div class="section" id="sec-returns">
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><span class="dot dot-red"></span>Client Returns</div>
+        <div class="panel-actions"><button class="btn-add" onclick="openModal('ret-client')">+ Add</button></div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>RMA Ref</th><th>Client</th><th>Item</th><th>Qty</th><th>Condition</th>
+            <th>Processed By</th><th>Action Taken</th><th>Status</th><th></th>
+          </tr></thead>
+          <tbody id="tbody-ret-client"><tr class="empty-row"><td colspan="9">No client returns</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><span class="dot dot-purple"></span>Assembly Returns</div>
+        <div class="panel-actions"><button class="btn-add" onclick="openModal('ret-assy')">+ Add</button></div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Prod Order #</th><th>Item</th><th>Qty Returned</th><th>Return Reason</th>
+            <th>Received By</th><th>Restocked ✓</th><th>Status</th><th></th>
+          </tr></thead>
+          <tbody id="tbody-ret-assy"><tr class="empty-row"><td colspan="8">No assembly returns</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ CYCLE COUNTS ══ -->
+<div class="section" id="sec-cycle">
+  <div class="two-col">
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title"><span class="dot dot-amber"></span>Weekly Cycle Count Tasks</div>
+        <div class="panel-actions"><button class="btn-add" onclick="openModal('cycle')">+ Add Count</button></div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>Zone / Bin</th><th>SKU / Category</th><th>Counted By</th>
+            <th>Sys Qty</th><th>Phys Qty</th><th>Variance</th><th>Counted ✓</th><th>Status</th><th></th>
+          </tr></thead>
+          <tbody id="tbody-cycle"><tr class="empty-row"><td colspan="9">No cycle counts this week</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title"><span class="dot dot-green"></span>Week Progress</div></div>
+      <div id="cycle-progress">
+        <div class="count-item"><div class="count-loc">Mon</div><div class="count-bar"><div class="prog-bar"><div class="prog-fill prog-green" id="prog-mon" style="width:0%"></div></div></div><div class="count-pct" id="pct-mon">0%</div></div>
+        <div class="count-item"><div class="count-loc">Tue</div><div class="count-bar"><div class="prog-bar"><div class="prog-fill prog-blue" id="prog-tue" style="width:0%"></div></div></div><div class="count-pct" id="pct-tue">0%</div></div>
+        <div class="count-item"><div class="count-loc">Wed</div><div class="count-bar"><div class="prog-bar"><div class="prog-fill prog-amber" id="prog-wed" style="width:0%"></div></div></div><div class="count-pct" id="pct-wed">0%</div></div>
+        <div class="count-item"><div class="count-loc">Thu</div><div class="count-bar"><div class="prog-bar"><div class="prog-fill prog-green" id="prog-thu" style="width:0%"></div></div></div><div class="count-pct" id="pct-thu">0%</div></div>
+        <div class="count-item"><div class="count-loc">Fri</div><div class="count-bar"><div class="prog-bar"><div class="prog-fill prog-blue" id="prog-fri" style="width:0%"></div></div></div><div class="count-pct" id="pct-fri">0%</div></div>
+      </div>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);">
+        <div class="stat-label">Locations Counted This Week</div>
+        <div style="font-family:var(--font-mono);font-size:24px;color:var(--green);margin-top:6px;" id="cycle-total">0 / 0</div>
+        <div class="prog-bar" style="margin-top:8px;"><div class="prog-fill prog-green" id="cycle-overall" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ VARIANCES ══ -->
+<div class="section" id="sec-variances">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title"><span class="dot dot-red"></span>Variances &amp; Investigations</div>
+      <div class="panel-actions"><button class="btn-add" onclick="openModal('var')">+ Log Variance</button></div>
+    </div>
+    <div class="hint">Document all stock discrepancies found during counts, receiving, or audits.</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Ref #</th><th>SKU / Item</th><th>Location</th><th>Sys Qty</th><th>Phys Qty</th>
+          <th>Variance</th><th>Investigated By</th><th>Root Cause</th><th>Resolution</th><th>Status</th><th></th>
+        </tr></thead>
+        <tbody id="tbody-var"><tr class="empty-row"><td colspan="11">No variances logged</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══ REPLENISHMENT ══ -->
+<div class="section" id="sec-replenish">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title"><span class="dot dot-blue"></span>Stock Replenishment</div>
+      <div class="panel-actions"><button class="btn-add blue-btn" onclick="openModal('replen')">+ Add Item</button></div>
+    </div>
+    <div class="hint">Monitor low-stock items and track replenishment requests raised to procurement.</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>SKU</th><th>Item Description</th><th>Location</th><th>Min Level</th>
+          <th>Current Qty</th><th>Reorder Qty</th><th>Urgency</th><th>Raised By</th>
+          <th>PO Raised ✓</th><th>ETA</th><th>Status</th><th></th>
+        </tr></thead>
+        <tbody id="tbody-replen"><tr class="empty-row"><td colspan="12">No replenishment items</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══ SETUP GUIDE ══ -->
+<div class="section" id="sec-setup">
+  <div class="setup-box">
+    <h3>⚙ Google Sheets Live Sync — Setup Guide</h3>
+    <div class="setup-step">
+      <div class="step-num">1</div>
+      <div class="step-text">Go to <a href="https://sheets.google.com" target="_blank">sheets.google.com</a> and create a new spreadsheet. Name it <code>WH-OPS Live Data</code>. Share it with your team (Editor access).</div>
+    </div>
+    <div class="setup-step">
+      <div class="step-num">2</div>
+      <div class="step-text">In the spreadsheet, click <code>Extensions → Apps Script</code>. Delete any existing code and paste the Google Apps Script code below.</div>
+    </div>
+    <div class="setup-step">
+      <div class="step-num">3</div>
+      <div class="step-text">In Apps Script, click <code>Deploy → New Deployment</code>. Select type: <code>Web App</code>. Set "Execute as" to <code>Me</code>, and "Who has access" to <code>Anyone</code>. Click Deploy and copy the Web App URL.</div>
+    </div>
+    <div class="setup-step">
+      <div class="step-num">4</div>
+      <div class="step-text">Paste the Web App URL into the <code>GOOGLE SHEETS URL</code> field in the sync bar at the top of this dashboard. Click <code>↑↓ SYNC NOW</code> to push all your data to Sheets live.</div>
+    </div>
+    <div class="setup-step">
+      <div class="step-num">5</div>
+      <div class="step-text">Share this HTML file with your team. Each person pastes the same Web App URL. Everyone's entries sync to the same Google Sheet in real time. ✅</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header"><div class="panel-title"><span class="dot dot-teal"></span>Google Apps Script — Copy &amp; Paste This Code</div></div>
+    <div style="padding:16px;">
+      <pre id="appsScriptCode" style="background:var(--steel);border:1px solid var(--border);border-radius:3px;padding:16px;font-family:var(--font-mono);font-size:11px;color:var(--teal);overflow-x:auto;white-space:pre-wrap;line-height:1.6;"></pre>
+      <button class="btn-add teal-btn" style="margin-top:12px;" onclick="copyScript()">Copy Script to Clipboard</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<!-- FOOTER -->
+<div class="footer">
+  <span>WH-OPS Dashboard v2 · Live · Mon–Fri 08:00–16:30</span>
+  <span>
+    <span style="margin-right:12px;">Ashley Wales — Manager</span>
+    <span style="margin-right:12px;">Lukholo Tshetsha — Tech Storeman</span>
+    <span style="margin-right:12px;">Mongezi Manyika — Asst. Storeman</span>
+    <span>Loren-Lee September — Admin</span>
+  </span>
+  <span>Created by <strong>Lukholo Tshetsha</strong></span>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2 id="modal-title">Add Entry</h2>
+    <div id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-save" onclick="saveModal()">Save Entry</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── CONSTANTS ──────────────────────────────────────────
+const STAFF = ['Ashley Wales','Lukholo Tshetsha','Mongezi Manyika','Loren-Lee September'];
+const STAFF_INI = {'Ashley Wales':'AW','Lukholo Tshetsha':'LT','Mongezi Manyika':'MM','Loren-Lee September':'LS'};
+const STAFF_CLS = {'Ashley Wales':'av-ash','Lukholo Tshetsha':'av-luk','Mongezi Manyika':'av-mon','Loren-Lee September':'av-lor'};
+
+const CTRL_TYPES = ['M20 Controller','Maxi Controller','Smartlock Controller','Cuckoo Plate Controller'];
+const SH_SIZES = ['210mm','300mm'];
+const SH_ASPECTS = ['2-Aspect','3-Aspect','5-Aspect'];
+const SH_HAND = ['LHT','RHT'];
+const PROD_TYPES = ['Traffic Controllers','Signal Heads','Radars','Modules','Spares'];
+
+// ─── STATE ───────────────────────────────────────────────
+let tables = {
+  recv:[], prod:[], 'disp-plan':[], 'disp-unplan':[],
+  'ret-client':[], 'ret-assy':[], cycle:[], var:[], replen:[]
+};
+let currentModal = '';
+
+// ─── LOCAL STORAGE PERSISTENCE ──────────────────────────
+function saveLocal() {
+  try { localStorage.setItem('whops_v2', JSON.stringify(tables)); } catch(e){}
+}
+function loadLocal() {
+  try {
+    const d = localStorage.getItem('whops_v2');
+    if(d) tables = JSON.parse(d);
+  } catch(e){}
+}
+function saveSheetsUrl() {
+  try { localStorage.setItem('whops_sheets_url', document.getElementById('sheetsUrl').value); } catch(e){}
+}
+
+// ─── CLOCK ───────────────────────────────────────────────
+function updateClock() {
+  const n = new Date();
+  document.getElementById('clock').textContent = n.toLocaleTimeString('en-ZA',{hour12:false});
+  document.getElementById('dateStr').textContent = n.toLocaleDateString('en-ZA',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+  const h=n.getHours(), m=n.getMinutes();
+  const active=(h>8||(h===8&&m>=0))&&(h<16||(h===16&&m<=30));
+  const b=document.getElementById('shiftBadge');
+  b.textContent = active?'● SHIFT ACTIVE':'○ SHIFT CLOSED';
+  b.style.cssText = active
+    ? 'color:var(--green);border-color:var(--green);background:var(--green-dim);'
+    : 'color:var(--red);border-color:var(--red);background:var(--red-dim);';
+}
+setInterval(updateClock,1000); updateClock();
+
+// ─── DATE ────────────────────────────────────────────────
+const wd = document.getElementById('workDate');
+wd.valueAsDate = new Date();
+updateDateLabel();
+function updateDateLabel(){
+  const d=new Date(wd.value+'T12:00:00');
+  const wn=getWeekNum(d);
+  document.getElementById('weekLabel').textContent=`Week ${wn} · ${d.toLocaleDateString('en-ZA',{weekday:'long'})}`;
+}
+function shiftDay(n){
+  const d=new Date(wd.value+'T12:00:00');
+  d.setDate(d.getDate()+n);
+  if(d.getDay()===0)d.setDate(d.getDate()+(n>0?1:-2));
+  if(d.getDay()===6)d.setDate(d.getDate()+(n>0?2:-1));
+  wd.valueAsDate=d; updateDateLabel();
+}
+function getWeekNum(d){const j=new Date(d.getFullYear(),0,1);return Math.ceil((((d-j)/86400000)+j.getDay()+1)/7);}
+
+// ─── TABS ────────────────────────────────────────────────
+function switchTab(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('sec-'+id).classList.add('active');
+  const map={receiving:0,production:1,dispatch:2,returns:3,cycle:4,variances:5,replenish:6,setup:7};
+  const tabs=document.querySelectorAll('.nav-tab');
+  if(map[id]!==undefined && tabs[map[id]]) tabs[map[id]].classList.add('active');
+}
+
+// ─── HELPERS ─────────────────────────────────────────────
+function chip(name){
+  if(!name||name==='—') return '<span style="color:var(--slate)">—</span>';
+  const ini=STAFF_INI[name]||name.slice(0,2).toUpperCase();
+  const cls=STAFF_CLS[name]||'av-luk';
+  return `<span class="chip"><span class="chip-av ${cls}">${ini}</span>${name}</span>`;
+}
+function pill(s){
+  const m={'Done':'pill-done','Complete':'pill-done','Closed':'pill-done','Restocked':'pill-done',
+    'Pending':'pill-pending','Awaiting':'pill-pending','On Order':'pill-pending',
+    'In Progress':'pill-wip','Picking':'pill-wip','Counting':'pill-wip',
+    'Issue':'pill-issue','Urgent':'pill-issue','Open':'pill-issue','Critical':'pill-issue',
+    'Partial':'pill-partial','Investigating':'pill-partial'};
+  return `<span class="pill ${m[s]||'pill-pending'}">${s}</span>`;
+}
+function varDisp(sys,phys){
+  const v=Number(phys)-Number(sys);
+  if(v===0)return`<span class="var-zero">±0</span>`;
+  if(v>0)return`<span class="var-pos">+${v}</span>`;
+  return`<span class="var-neg">${v}</span>`;
+}
+function gv(id){const e=document.getElementById(id);return e?e.value.trim():'';}
+
+// ─── PRODUCT TAG ─────────────────────────────────────────
+function prodTag(type){
+  const cls={
+    'Traffic Controllers':'ctrl','Signal Heads':'sig',
+    'Radars':'radar','Modules':'radar','Spares':'spare'
+  };
+  return `<span class="prod-tag ${cls[type]||'spare'}">${type}</span>`;
+}
+
+// ─── SIGNAL HEAD BREAKDOWN DISPLAY ───────────────────────
+function shBreakdown(sh){
+  if(!sh||!sh.items||sh.items.length===0) return '—';
+  return `<div class="sh-breakdown">${sh.items.map(i=>`<span class="sh-chip">${i.qty}× ${i.size} ${i.aspect} ${i.hand}</span>`).join('')}</div>`;
+}
+
+// ─── STATS ───────────────────────────────────────────────
+function updateStats(){
+  document.getElementById('stat-recv').textContent=tables.recv.length;
+  document.getElementById('stat-prod').textContent=tables.prod.length;
+  document.getElementById('stat-disp').textContent=tables['disp-plan'].length+tables['disp-unplan'].length;
+  document.getElementById('stat-ret').textContent=tables['ret-client'].length+tables['ret-assy'].length;
+  document.getElementById('stat-var').textContent=tables.var.filter(r=>r.status==='Open'||r.status==='Investigating').length;
+  // Count units dispatched
+  let units=0;
+  [...tables['disp-plan'],...tables['disp-unplan']].forEach(r=>{units+=Number(r.totalQty)||0;});
+  document.getElementById('stat-units').textContent=units;
+}
+
+// ─── RENDER ──────────────────────────────────────────────
+function renderAll(){Object.keys(tables).forEach(k=>render(k));}
+function render(key){
+  const data=tables[key];
+  const tbody=document.getElementById('tbody-'+key);
+  if(!tbody)return;
+  const emptyCols={recv:12,prod:12,'disp-plan':9,'disp-unplan':9,'ret-client':9,'ret-assy':8,cycle:9,var:11,replen:12};
+  if(data.length===0){tbody.innerHTML=`<tr class="empty-row"><td colspan="${emptyCols[key]||10}">No entries yet · Click "+ Add" to begin</td></tr>`;updateStats();return;}
+  tbody.innerHTML=data.map((r,i)=>renderRow(key,r,i)).join('');
+  updateStats(); updateCycleProg(); saveLocal();
+}
+
+function renderRow(key,r,i){
+  const del=`<button class="del-btn" onclick="delRow('${key}',${i})" title="Remove">✕</button>`;
+  if(key==='recv') return`<tr>
+    <td><span class="po-num">${r.po}</span></td>
+    <td>${r.supplier}</td><td>${r.desc}</td>
+    <td style="font-family:var(--font-mono)">${r.qty}</td>
+    <td>${chip(r.by)}</td>
+    <td><input type="checkbox" ${r.verified?'checked':''} onchange="toggleCheck('recv',${i},'verified',this.checked)"></td>
+    <td><input type="checkbox" ${r.grn?'checked':''} onchange="toggleCheck('recv',${i},'grn',this.checked)"></td>
+    <td><input type="checkbox" ${r.binned?'checked':''} onchange="toggleCheck('recv',${i},'binned',this.checked)"></td>
+    <td><input class="editable" value="${r.bin||''}" placeholder="e.g. A-12" onchange="tables.recv[${i}].bin=this.value;saveLocal()"></td>
+    <td>${pill(r.status)}</td>
+    <td><input class="editable" value="${r.notes||''}" placeholder="Notes…" onchange="tables.recv[${i}].notes=this.value;saveLocal()"></td>
+    <td>${del}</td></tr>`;
+
+  if(key==='prod') return`<tr>
+    <td><span class="po-num">${r.order}</span></td>
+    <td><span class="po-num" style="color:var(--blue)">${r.po}</span></td>
+    <td>${r.desc}</td>
+    <td style="font-family:var(--font-mono)">${r.qtyReq}</td>
+    <td style="font-family:var(--font-mono)">${r.qtyPick}</td>
+    <td>${chip(r.by)}</td>
+    <td><input type="checkbox" ${r.verified?'checked':''} onchange="toggleCheck('prod',${i},'verified',this.checked)"></td>
+    <td><input type="checkbox" ${r.issued?'checked':''} onchange="toggleCheck('prod',${i},'issued',this.checked)"></td>
+    <td style="font-family:var(--font-mono);font-size:11px">${r.issueTime||'—'}</td>
+    <td>${pill(r.status)}</td>
+    <td><input class="editable" value="${r.notes||''}" placeholder="Notes…" onchange="tables.prod[${i}].notes=this.value;saveLocal()"></td>
+    <td>${del}</td></tr>`;
+
+  if(key==='disp-plan'||key==='disp-unplan'){
+    const isPlanned=key==='disp-plan';
+    const byLabel=isPlanned?r.by:r.by;
+    return`<tr>
+    <td><span class="po-num">${r.ref}</span></td>
+    <td>${r.client}</td>
+    <td>${prodTag(r.prodType)}</td>
+    <td>${r.prodType==='Signal Heads'?shBreakdown(r.sh):(r.desc||'—')}</td>
+    <td style="font-family:var(--font-mono)">${r.totalQty}</td>
+    <td>${chip(byLabel)}</td>
+    <td style="font-family:var(--font-mono);font-size:11px">${isPlanned?r.eta:r.time}</td>
+    <td>${pill(r.status)}</td>
+    <td>${del}</td></tr>`;
+  }
+
+  if(key==='ret-client') return`<tr>
+    <td><span class="po-num">${r.rma}</span></td>
+    <td>${r.client}</td><td>${r.item}</td>
+    <td style="font-family:var(--font-mono)">${r.qty}</td>
+    <td>${r.condition}</td><td>${chip(r.by)}</td><td>${r.action}</td>
+    <td>${pill(r.status)}</td><td>${del}</td></tr>`;
+
+  if(key==='ret-assy') return`<tr>
+    <td><span class="po-num">${r.order}</span></td>
+    <td>${r.item}</td>
+    <td style="font-family:var(--font-mono)">${r.qty}</td>
+    <td>${r.reason}</td><td>${chip(r.by)}</td>
+    <td><input type="checkbox" ${r.restocked?'checked':''} onchange="toggleCheck('ret-assy',${i},'restocked',this.checked)"></td>
+    <td>${pill(r.status)}</td><td>${del}</td></tr>`;
+
+  if(key==='cycle') return`<tr>
+    <td style="font-family:var(--font-mono);color:var(--amber)">${r.zone}</td>
+    <td>${r.sku}</td><td>${chip(r.by)}</td>
+    <td style="font-family:var(--font-mono)">${r.sysQty}</td>
+    <td style="font-family:var(--font-mono)">${r.physQty}</td>
+    <td>${varDisp(r.sysQty,r.physQty)}</td>
+    <td><input type="checkbox" ${r.counted?'checked':''} onchange="toggleCheck('cycle',${i},'counted',this.checked);updateCycleProg()"></td>
+    <td>${pill(r.status)}</td><td>${del}</td></tr>`;
+
+  if(key==='var') return`<tr>
+    <td><span class="po-num">${r.ref}</span></td>
+    <td>${r.sku}</td><td>${r.loc}</td>
+    <td style="font-family:var(--font-mono)">${r.sysQty}</td>
+    <td style="font-family:var(--font-mono)">${r.physQty}</td>
+    <td>${varDisp(r.sysQty,r.physQty)}</td>
+    <td>${chip(r.by)}</td>
+    <td>${r.cause||'—'}</td><td>${r.resolution||'—'}</td>
+    <td>${pill(r.status)}</td><td>${del}</td></tr>`;
+
+  if(key==='replen') return`<tr>
+    <td style="font-family:var(--font-mono);color:var(--blue)">${r.sku}</td>
+    <td>${r.desc}</td><td>${r.loc}</td>
+    <td style="font-family:var(--font-mono)">${r.minLevel}</td>
+    <td style="font-family:var(--font-mono);${Number(r.currQty)<=Number(r.minLevel)?'color:var(--red)':''}">${r.currQty}</td>
+    <td style="font-family:var(--font-mono)">${r.reorderQty}</td>
+    <td>${pill(r.urgency)}</td>
+    <td>${chip(r.by)}</td>
+    <td><input type="checkbox" ${r.poRaised?'checked':''} onchange="toggleCheck('replen',${i},'poRaised',this.checked)"></td>
+    <td style="font-family:var(--font-mono);font-size:11px">${r.eta||'—'}</td>
+    <td>${pill(r.status)}</td><td>${del}</td></tr>`;
+  return '';
+}
+
+function toggleCheck(key,i,field,val){
+  tables[key][i][field]=val;
+  if(key==='recv'){
+    const r=tables.recv[i];
+    if(r.verified&&r.grn&&r.binned)r.status='Done';
+    else if(r.verified||r.grn)r.status='In Progress';
+    else r.status='Pending';
+    render('recv');
+  }
+  if(key==='prod'&&field==='issued'){
+    tables.prod[i].issueTime=val?new Date().toLocaleTimeString('en-ZA',{hour12:false,hour:'2-digit',minute:'2-digit'}):'';
+    if(val)tables.prod[i].status='Done';
+    render('prod');
+  }
+  saveLocal(); updateStats();
+}
+function delRow(key,i){tables[key].splice(i,1);render(key);}
+
+// ─── CYCLE PROGRESS ──────────────────────────────────────
+function updateCycleProg(){
+  const total=tables.cycle.length, done=tables.cycle.filter(r=>r.counted).length;
+  document.getElementById('cycle-total').textContent=`${done} / ${total}`;
+  const pct=total?Math.round(done/total*100):0;
+  document.getElementById('cycle-overall').style.width=pct+'%';
+  ['mon','tue','wed','thu','fri'].forEach((d,di)=>{
+    const p=Math.min(100,Math.max(0,pct-di*20));
+    document.getElementById('prog-'+d).style.width=p+'%';
+    document.getElementById('pct-'+d).textContent=p+'%';
+  });
+}
+
+// ─── MODAL TEMPLATES ─────────────────────────────────────
+const staffOpts=STAFF.map(s=>`<option>${s}</option>`).join('');
+const ctrlOpts=CTRL_TYPES.map(c=>`<option>${c}</option>`).join('');
+
+function shAspectGrid(){
+  let rows='';
+  SH_SIZES.forEach(sz=>{
+    SH_ASPECTS.forEach(asp=>{
+      SH_HAND.forEach(h=>{
+        const id=`sh_${sz}_${asp}_${h}`.replace(/[\s-]/g,'_');
+        rows+=`<div class="sh-aspect-item"><div class="sh-aspect-label">${sz} ${asp} ${h}</div><input type="number" id="${id}" placeholder="0" min="0"></div>`;
+      });
+    });
+  });
+  return `<div class="sh-aspect-grid">${rows}</div>`;
+}
+
+function dispatchModalBody(isPlanned){
+  return `
+    <div class="form-row">
+      <div class="form-group"><label>${isPlanned?'Dispatch Ref':'Ref'} *</label><input id="f-ref" placeholder="${isPlanned?'DSP-0001':'UDSP-0001'}"></div>
+      <div class="form-group"><label>Client</label><input id="f-client" placeholder="Client name"></div>
+    </div>
+    <div class="form-group"><label>Product Type</label>
+      <select id="f-prodType" onchange="toggleProdFields()">
+        <option value="">— Select Product —</option>
+        ${PROD_TYPES.map(p=>`<option>${p}</option>`).join('')}
+      </select>
+    </div>
+    <!-- Controllers -->
+    <div id="ctrl-fields" class="prod-section" style="display:none">
+      <div class="prod-section-title">🚦 Controller Details</div>
+      <div class="form-row">
+        <div class="form-group"><label>Controller Type</label><select id="f-ctrlType"><option value="">—</option>${ctrlOpts}</select></div>
+        <div class="form-group"><label>Quantity</label><input id="f-ctrlQty" type="number" placeholder="0" min="0"></div>
+      </div>
+    </div>
+    <!-- Signal Heads -->
+    <div id="sh-fields" class="prod-section" style="display:none">
+      <div class="prod-section-title">🔴 Signal Head Breakdown — qty per type</div>
+      ${shAspectGrid()}
+    </div>
+    <!-- Radars / Modules / Spares -->
+    <div id="spare-fields" class="prod-section" style="display:none">
+      <div class="prod-section-title">📦 Item Details</div>
+      <div class="form-row">
+        <div class="form-group"><label>Description</label><input id="f-spareDesc" placeholder="e.g. Radar unit / Module type / Spare part…"></div>
+        <div class="form-group"><label>Quantity</label><input id="f-spareQty" type="number" placeholder="0" min="0"></div>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>${isPlanned?'Packed By':'Approved By'}</label><select id="f-by"><option value="">— Select —</option>${staffOpts}</select></div>
+      <div class="form-group"><label>${isPlanned?'ETA / Time':'Time'}</label><input id="f-time" type="time"></div>
+    </div>
+    <div class="form-group"><label>Status</label><select id="f-status"><option>Pending</option><option>In Progress</option><option>Done</option><option>Issue</option></select></div>`;
+}
+
+function toggleProdFields(){
+  const t=gv('f-prodType');
+  document.getElementById('ctrl-fields').style.display=t==='Traffic Controllers'?'block':'none';
+  document.getElementById('sh-fields').style.display=t==='Signal Heads'?'block':'none';
+  document.getElementById('spare-fields').style.display=(t==='Radars'||t==='Modules'||t==='Spares')?'block':'none';
+}
+
+const MODALS={
+  recv:{title:'+ ADD GRN — GOODS RECEIVING',fields:`
+    <div class="form-row">
+      <div class="form-group"><label>PO Number *</label><input id="f-po" placeholder="PO-2024-0001"></div>
+      <div class="form-group"><label>Supplier</label><input id="f-supplier" placeholder="Supplier name"></div>
+    </div>
+    <div class="form-group"><label>Item Description</label><input id="f-desc" placeholder="Item / goods description"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Quantity</label><input id="f-qty" type="number" placeholder="0"></div>
+      <div class="form-group"><label>Received By</label><select id="f-by"><option value="">— Select —</option>${staffOpts}</select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Bin Location</label><input id="f-bin" placeholder="e.g. A-12"></div>
+      <div class="form-group"><label>Status</label><select id="f-status"><option>Pending</option><option>In Progress</option><option>Done</option></select></div>
+    </div>
+    <div class="form-group"><label>Notes</label><textarea id="f-notes" class="notes-area" placeholder="Any notes…"></textarea></div>`},
+  prod:{title:'+ ADD PRODUCTION ORDER PICK',fields:`
+    <div class="form-row">
+      <div class="form-group"><label>Production Order # *</label><input id="f-order" placeholder="PRD-2024-0001"></div>
+      <div class="form-group"><label>PO Reference</label><input id="f-po" placeholder="PO-XXXX"></div>
+    </div>
+    <div class="form-group"><label>Item Description</label><input id="f-desc" placeholder="Component / assembly"></div>
+    <div class="form-row">
+      <div class="form-group"><label>Qty Required</label><input id="f-qtyReq" type="number" placeholder="0"></div>
+      <div class="form-group"><label>Qty Picked</label><input id="f-qtyPick" type="number" placeholder="0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Picked By</label><select id="f-by"><option value="">— Select —</option>${staffOpts}</select></div>
+      <div class="form-group"><label>Status</label><select id="f-status"><option>Pending</option><option>Picking</option><option>Done</option></select></div>
+    </div>
+    <div class="form-group"><label>Notes</label><textarea id="f-notes" class="notes-area" placeholder="Notes…"></textarea></div>`},
+  'disp-plan':{title:'+ ADD PLANNED DISPATCH',fields:dispatchModalBody(true)},
+  'disp-unplan':{title:'+ ADD UNPLANNED DISPATCH',fields:dispatchModalBody(false)},
+  'ret-client':{title:'+ ADD CLIENT RETURN',fields:`
+    <div class="form-row">
+      <div class="form-group"><label>RMA Ref *</label><input id="f-rma" placeholder="RMA-0001"></div>
+      <div class="form-group"><label>Client</label><input id="f-client" placeholder="Client name"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Item</label><input id="f-item" placeholder="Returned item"></div>
+      <div class="form-group"><label>Qty</label><input id="f-qty" type="number" placeholder="0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Condition</label><select id="f-condition"><option>Good</option><option>Damaged</option><option>Faulty</option><option>Partial</option></select></div>
+      <div class="form-group"><label>Processed By</label><select id="f-by"><option value="">— Select —</option>${staffOpts}</select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Action Taken</label><input id="f-action" placeholder="Restocked / Quarantine / Dispose"></div>
+      <div class="form-group"><label>Status</label><select id="f-status"><option>Pending</option><option>Done</option><option>Issue</option></select></div>
+    </div>`},
+  'ret-assy':{title:'+ ADD ASSEMBLY RETURN',fields:`
+    <div class="form-row">
+      <div class="form-group"><label>Production Order # *</label><input id="f-order" placeholder="PRD-2024-0001"></div>
+      <div class="form-group"><label>Item Returned</label><input id="f-item" placeholder="Component / part"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Qty Returned</label><input id="f-qty" type="number" placeholder="0"></div>
+      <div class="form-group"><label>Received By</label><select id="f-by"><option value="">— Select —</option>${staffOpts}</select></div>
+    </div>
+    <div class="form-group"><label>Return Reason</label><input id="f-reason" placeholder="Why returned from Assembly?"></div>
+    <div class="form-group"><label>Status</label><select id="f-status"><option>Pending</option><option>Restocked</option><option>Issue</option></select></div>`},
+  cycle:{title:'+ ADD CYCLE COUNT',fields:`
+    <div class="form-row">
+      <div class="form-group"><label>Zone / Bin *</label><input id="f-zone" placeholder="e.g. A-01"></div>
+      <div class="form-group"><label>SKU / Category</label><input id="f-sku" placeholder="SKU or category"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>System Qty</label><input id="f-sysQty" type="number" placeholder="0"></div>
+      <div class="form-group"><label>Physical Count</label><input id="f-physQty" type="number" placeholder="0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Counted By</label><select id="f-by"><option value="">— Select —</option>${staffOpts}</select></div>
+      <div class="form-group"><label>Status</label><select id="f-status"><option>Pending</option><option>Counting</option><option>Done</option><option>Issue</option></select></div>
+    </div>`},
+  var:{title:'+ LOG VARIANCE / INVESTIGATION',fields:`
+    <div class="form-row">
+      <div class="form-group"><label>Ref # *</label><input id="f-ref" placeholder="VAR-0001"></div>
+      <div class="form-group"><label>SKU / Item</label><input id="f-sku" placeholder="SKU or item code"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Location</label><input id="f-loc" placeholder="Bin / location"></div>
+      <div class="form-group"><label>Investigated By</label><select id="f-by"><option value="">— Select —</option>${staffOpts}</select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>System Qty</label><input id="f-sysQty" type="number" placeholder="0"></div>
+      <div class="form-group"><label>Physical Qty</label><input id="f-physQty" type="number" placeholder="0"></div>
+    </div>
+    <div class="form-group"><label>Root Cause</label><input id="f-cause" placeholder="e.g. Mis-pick, Data entry error…"></div>
+    <div class="form-group"><label>Resolution</label><input id="f-resolution" placeholder="How was it resolved?"></div>
+    <div class="form-group"><label>Status</label><select id="f-status"><option>Open</option><option>Investigating</option><option>Closed</option></select></div>`},
+  replen:{title:'+ ADD REPLENISHMENT ITEM',fields:`
+    <div class="form-row">
+      <div class="form-group"><label>SKU *</label><input id="f-sku" placeholder="SKU code"></div>
+      <div class="form-group"><label>Item Description</label><input id="f-desc" placeholder="Item name"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Location</label><input id="f-loc" placeholder="Bin location"></div>
+      <div class="form-group"><label>Min Stock Level</label><input id="f-minLevel" type="number" placeholder="0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Current Qty</label><input id="f-currQty" type="number" placeholder="0"></div>
+      <div class="form-group"><label>Reorder Qty</label><input id="f-reorderQty" type="number" placeholder="0"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>Urgency</label><select id="f-urgency"><option>Pending</option><option>Urgent</option><option>Critical</option><option>On Order</option></select></div>
+      <div class="form-group"><label>Raised By</label><select id="f-by"><option value="">— Select —</option>${staffOpts}</select></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label>ETA</label><input id="f-eta" type="date"></div>
+      <div class="form-group"><label>Status</label><select id="f-status"><option>Pending</option><option>On Order</option><option>Done</option></select></div>
+    </div>`}
+};
+
+function openModal(key){
+  currentModal=key;
+  const cfg=MODALS[key];
+  document.getElementById('modal-title').textContent=cfg.title;
+  document.getElementById('modal-body').innerHTML=cfg.fields;
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){document.getElementById('modal').classList.remove('open');currentModal='';}
+
+// ─── SAVE MODAL ──────────────────────────────────────────
+function collectSHBreakdown(){
+  const items=[];
+  SH_SIZES.forEach(sz=>{
+    SH_ASPECTS.forEach(asp=>{
+      SH_HAND.forEach(h=>{
+        const id=`sh_${sz}_${asp}_${h}`.replace(/[\s-]/g,'_');
+        const el=document.getElementById(id);
+        const qty=el?Number(el.value):0;
+        if(qty>0)items.push({size:sz,aspect:asp,hand:h,qty});
+      });
+    });
+  });
+  return {items};
+}
+
+function saveModal(){
+  const k=currentModal; let row={};
+  if(k==='recv') row={po:gv('f-po')||'PO-???',supplier:gv('f-supplier'),desc:gv('f-desc'),qty:gv('f-qty')||0,by:gv('f-by'),bin:gv('f-bin'),status:gv('f-status')||'Pending',notes:gv('f-notes'),verified:false,grn:false,binned:false};
+  if(k==='prod') row={order:gv('f-order')||'PRD-???',po:gv('f-po'),desc:gv('f-desc'),qtyReq:gv('f-qtyReq')||0,qtyPick:gv('f-qtyPick')||0,by:gv('f-by'),status:gv('f-status')||'Pending',notes:gv('f-notes'),verified:false,issued:false,issueTime:''};
+  if(k==='disp-plan'||k==='disp-unplan'){
+    const prodType=gv('f-prodType')||'Spares';
+    let desc='', totalQty=0, sh=null;
+    if(prodType==='Traffic Controllers'){desc=gv('f-ctrlType');totalQty=Number(gv('f-ctrlQty'))||0;}
+    else if(prodType==='Signal Heads'){sh=collectSHBreakdown();totalQty=sh.items.reduce((a,i)=>a+i.qty,0);}
+    else{desc=gv('f-spareDesc');totalQty=Number(gv('f-spareQty'))||0;}
+    const isP=k==='disp-plan';
+    row={ref:gv('f-ref')||'DSP-???',client:gv('f-client'),prodType,desc,sh,totalQty,by:gv('f-by'),status:gv('f-status')||'Pending',[isP?'eta':'time']:gv('f-time')||'—'};
+  }
+  if(k==='ret-client') row={rma:gv('f-rma')||'RMA-???',client:gv('f-client'),item:gv('f-item'),qty:gv('f-qty')||0,condition:gv('f-condition'),by:gv('f-by'),action:gv('f-action'),status:gv('f-status')||'Pending'};
+  if(k==='ret-assy') row={order:gv('f-order')||'PRD-???',item:gv('f-item'),qty:gv('f-qty')||0,reason:gv('f-reason'),by:gv('f-by'),status:gv('f-status')||'Pending',restocked:false};
+  if(k==='cycle') row={zone:gv('f-zone')||'?',sku:gv('f-sku'),sysQty:gv('f-sysQty')||0,physQty:gv('f-physQty')||0,by:gv('f-by'),status:gv('f-status')||'Pending',counted:false};
+  if(k==='var') row={ref:gv('f-ref')||'VAR-???',sku:gv('f-sku'),loc:gv('f-loc'),sysQty:gv('f-sysQty')||0,physQty:gv('f-physQty')||0,by:gv('f-by'),cause:gv('f-cause'),resolution:gv('f-resolution'),status:gv('f-status')||'Open'};
+  if(k==='replen') row={sku:gv('f-sku')||'SKU-???',desc:gv('f-desc'),loc:gv('f-loc'),minLevel:gv('f-minLevel')||0,currQty:gv('f-currQty')||0,reorderQty:gv('f-reorderQty')||0,urgency:gv('f-urgency'),by:gv('f-by'),eta:gv('f-eta'),status:gv('f-status')||'Pending',poRaised:false};
+  tables[k].push(row);
+  render(k); closeModal();
+  toast('Entry saved ✓');
+}
+
+document.getElementById('modal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+
+// ─── TOAST ───────────────────────────────────────────────
+function toast(msg, isErr=false){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast'+(isErr?' err':'');
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ─── GOOGLE SHEETS SYNC ──────────────────────────────────
+async function syncAll(){
+  const url=document.getElementById('sheetsUrl').value.trim();
+  if(!url){toast('Paste your Web App URL first',true);return;}
+  setSyncStatus('Syncing…','ing');
+  try{
+    const payload={action:'sync',date:wd.value,data:tables};
+    const res=await fetch(url,{method:'POST',body:JSON.stringify(payload),headers:{'Content-Type':'application/json'}});
+    const json=await res.json();
+    if(json.status==='ok'){setSyncStatus('✓ Synced '+new Date().toLocaleTimeString('en-ZA',{hour12:false}),'ok');toast('Synced to Google Sheets ✓');}
+    else{setSyncStatus('✗ Sync error','err');toast('Sync failed: '+json.message,true);}
+  }catch(e){setSyncStatus('✗ Connection error','err');toast('Could not reach Sheets. Check URL & permissions.',true);}
+}
+
+async function pullFromSheets(){
+  const url=document.getElementById('sheetsUrl').value.trim();
+  if(!url){toast('Paste your Web App URL first',true);return;}
+  setSyncStatus('Pulling…','ing');
+  try{
+    const res=await fetch(url+'?action=pull');
+    const json=await res.json();
+    if(json.status==='ok'&&json.data){
+      tables=json.data; renderAll();
+      setSyncStatus('✓ Pulled '+new Date().toLocaleTimeString('en-ZA',{hour12:false}),'ok');
+      toast('Data pulled from Google Sheets ✓');
+    }else{setSyncStatus('✗ Pull error','err');toast('Pull failed',true);}
+  }catch(e){setSyncStatus('✗ Connection error','err');toast('Could not reach Sheets.',true);}
+}
+
+function setSyncStatus(msg,type){
+  const el=document.getElementById('syncStatus');
+  el.textContent=msg; el.className='sync-status '+type;
+}
+
+// ─── CSV EXPORT ──────────────────────────────────────────
+function exportCSV(){
+  let csv='Table,Date,Data\n';
+  const date=wd.value;
+  Object.entries(tables).forEach(([key,rows])=>{
+    rows.forEach(r=>{
+      const line=JSON.stringify(r).replace(/"/g,'""');
+      csv+=`"${key}","${date}","${line}"\n`;
+    });
+  });
+  const blob=new Blob([csv],{type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`WH-OPS_${date}.csv`;
+  a.click();
+  toast('CSV downloaded ✓');
+}
+
+// ─── APPS SCRIPT CODE ────────────────────────────────────
+const SCRIPT=`// WH-OPS Google Apps Script
+// Paste this in: Extensions → Apps Script → Deploy as Web App
+
+const SHEET_NAME = 'WH-OPS Data';
+
+function doPost(e) {
+  try {
+    const payload = JSON.parse(e.postData.contents);
+    if (payload.action === 'sync') {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      let sheet = ss.getSheetByName(SHEET_NAME);
+      if (!sheet) sheet = ss.insertSheet(SHEET_NAME);
+      sheet.clearContents();
+      sheet.appendRow(['table', 'date', 'json_data', 'timestamp']);
+      const date = payload.date;
+      const data = payload.data;
+      Object.entries(data).forEach(([table, rows]) => {
+        rows.forEach(row => {
+          sheet.appendRow([table, date, JSON.stringify(row), new Date().toISOString()]);
+        });
+      });
+      return ContentService
+        .createTextOutput(JSON.stringify({status:'ok',message:'Synced'}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  } catch(err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({status:'error',message:err.message}))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doGet(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(SHEET_NAME);
+    if (!sheet) return ContentService
+      .createTextOutput(JSON.stringify({status:'ok',data:{}}))
+      .setMimeType(ContentService.MimeType.JSON);
+    const rows = sheet.getDataRange().getValues();
+    const data = {};
+    rows.slice(1).forEach(row => {
+      const table = row[0], jsonStr = row[2];
+      if (!data[table]) data[table] = [];
+      try { data[table].push(JSON.parse(jsonStr)); } catch(e) {}
+    });
+    return ContentService
+      .createTextOutput(JSON.stringify({status:'ok',data}))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch(err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({status:'error',message:err.message}))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+document.getElementById('appsScriptCode').textContent=SCRIPT;
+function copyScript(){
+  navigator.clipboard.writeText(SCRIPT).then(()=>toast('Script copied to clipboard ✓')).catch(()=>toast('Select and copy the script manually',true));
+}
+
+// ─── INIT ────────────────────────────────────────────────
+loadLocal();
+try{const su=localStorage.getItem('whops_sheets_url');if(su)document.getElementById('sheetsUrl').value=su;}catch(e){}
+renderAll();
+</script>
+</body>
+</html>
